@@ -1,5 +1,6 @@
 import os
 import csv
+from contextlib import asynccontextmanager
 from io import StringIO
 from pathlib import Path
 
@@ -21,7 +22,15 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY belum diisi di file .env")
 
-app = FastAPI()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    create_db_and_tables()
+    yield
+
+
+app = FastAPI(title="Sistem Informasi Inventori", lifespan=lifespan)
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
@@ -40,9 +49,17 @@ def not_authenticated_handler(request: Request, exc: NotAuthenticated):
     return RedirectResponse("/login?msg=Silakan login dulu", status_code=303)
 
 
-@app.on_event("startup")
-def on_startup():
-    create_db_and_tables()
+def validate_barang(nama_barang: str, harga_beli: float, harga_jual: float, stok: int, kode: str | None = None) -> str:
+    """Return an error message, or "" when the input is valid. Mirrors the form's HTML rules."""
+    if kode is not None and not (1 <= len(kode) <= 10):
+        return "Kode wajib diisi, maksimal 10 karakter."
+    if not nama_barang or len(nama_barang) > 100:
+        return "Nama barang wajib diisi, maksimal 100 karakter."
+    if harga_beli < 0 or harga_jual < 0:
+        return "Harga tidak boleh negatif."
+    if stok < 0:
+        return "Stok tidak boleh negatif."
+    return ""
 
 
 @app.get("/")
@@ -160,6 +177,13 @@ def insert(
     stok: int = Form(...),
     session: Session = Depends(get_session)
 ):
+    kode = kode.strip().upper()
+    nama_barang = nama_barang.strip()
+    error = validate_barang(nama_barang, harga_beli, harga_jual, stok, kode)
+    if error:
+        return templates.TemplateResponse(
+            request=request, name="insert.html", context={"error": error}, status_code=400
+        )
     existing = session.get(Barang, kode)
     if existing:
         return templates.TemplateResponse(
@@ -189,6 +213,7 @@ def form_edit(kode: str, request: Request, session: Session = Depends(get_sessio
 @app.post("/edit/{kode}", dependencies=[Depends(require_login)])
 def edit(
     kode: str,
+    request: Request,
     nama_barang: str = Form(...),
     harga_beli: float = Form(...),
     harga_jual: float = Form(...),
@@ -198,6 +223,12 @@ def edit(
     data = session.get(Barang, kode)
     if not data:
         return RedirectResponse("/barang?msg=Barang tidak ditemukan", status_code=303)
+    nama_barang = nama_barang.strip()
+    error = validate_barang(nama_barang, harga_beli, harga_jual, stok)
+    if error:
+        return templates.TemplateResponse(
+            request=request, name="edit.html", context={"barang": data, "error": error}, status_code=400
+        )
     data.nama_barang = nama_barang
     data.harga_beli = harga_beli
     data.harga_jual = harga_jual

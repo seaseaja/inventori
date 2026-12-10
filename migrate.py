@@ -1,7 +1,16 @@
+"""One-off copy of the barang table from PostgreSQL to MySQL.
+
+Usage:  PG_URL=postgresql://user:pass@host/db  MYSQL_URL=mysql+mysqlconnector://user:pass@host/db  python migrate.py
+"""
+import os
+import sys
+
 from sqlalchemy import create_engine, text
 
-PG_URL = "postgresql://inventoriuser:inventoripass123@localhost:5432/db_inventori"
-MYSQL_URL = "mysql+mysqlconnector://root:021936@localhost:3306/db_inventori"
+PG_URL = os.getenv("PG_URL")
+MYSQL_URL = os.getenv("MYSQL_URL")
+if not PG_URL or not MYSQL_URL:
+    sys.exit("Set PG_URL and MYSQL_URL environment variables first.")
 
 pg = create_engine(PG_URL)
 my = create_engine(MYSQL_URL)

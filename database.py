@@ -4,12 +4,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "mysql+mysqlconnector://root:021936@localhost:3306/db_inventori"
-)
+# Defaults to a local SQLite file so the app runs with zero setup.
+# For MySQL/PostgreSQL set DATABASE_URL in .env (see .env.example).
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./inventori.db")
 
-engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True)
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True, connect_args=connect_args)
 
 
 def create_db_and_tables():

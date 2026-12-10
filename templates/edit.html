@@ -14,6 +14,12 @@
 <div class="card">
 <h1>Edit Barang</h1>
 
+{% if error %}
+
+<div class="alert-error">❌ {{ error }}</div>
+
+{% endif %}
+
 <form action="/edit/{{ barang.kode }}" method="post" style="max-width: 600px;">
 <label>🏷️ Kode Barang</label>
 <input type="text" name="kode" value="{{ barang.kode }}" readonly style="background: #f7fafc; cursor: not-allowed;">
